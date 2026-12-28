@@ -1,495 +1,250 @@
-# SignalNest --- Technical Architecture
+# System Architecture — Oppora
 
-**Document status:** Proposed MVP architecture\
-**Version:** 1.0\
-**Date:** 18 December 2026
+## 1. Architecture principles
 
-## 1. Architecture summary
+- Cloudflare-first for application APIs, static frontend, data and background jobs.
+- Dedicated persistent Node.js runtime for Baileys in the initial production release.
+- Modular monolith, not microservices: clear internal modules deployed as a small number of processes.
+- Event-driven ingestion and asynchronous enrichment.
+- One canonical opportunity pipeline for every source type.
+- One approval and publishing workflow.
+- Database is the source of truth; queues are delivery mechanisms, not state stores.
+- Provider adapters isolate Context.dev, Baileys, RSS and AI vendor details.
+- Explicit source selection, provenance, auditability and idempotency.
+- Prefer boring, documented technology over experimental runtime workarounds.
 
-SignalNest is a modular monolith for the first release, with a Next.js
-frontend and a Node.js/Express backend. PostgreSQL stores application
-data, Prisma manages database access, Redis and BullMQ handle
-asynchronous processing, and Gemini provides AI capabilities.
+## 2. High-level topology
 
-The architecture deliberately separates: - Content intake from content
-processing. - AI orchestration from WhatsApp-specific behavior. -
-Approval decisions from publication records. - Source adapters from
-destination adapters.
-
-The MVP does not connect to or control the user's personal WhatsApp
-account. It prepares content for manual publication.
-
-## 2. System context
-
-``` mermaid
+```mermaid
 flowchart TD
-    U[User] --> FE[Next.js Dashboard]
-    FE --> API[Express REST API]
-    API --> DB[(PostgreSQL)]
-    API --> Q[BullMQ Queue]
-    Q --> W[Processing Worker]
-    W --> AI[Gemini API]
-    W --> DB
-    API --> DB
-    FE -->|Copy approved draft| U
-    U -->|Manual post| WA[WhatsApp Group / Channel]
-    U -->|Submit source content| FE
+  UI[Cloudflare Pages Dashboard] --> API[Cloudflare Worker API]
+  API --> D1[(Cloudflare D1)]
+  API --> Q[Cloudflare Queues]
+  API --> R2[(Cloudflare R2)]
+  CRON[Cron Triggers] --> DISC[Discovery Worker]
+  DISC --> CTX[Context.dev Adapter]
+  DISC --> RSS[RSS / Website Connectors]
+  CTX --> Q
+  RSS --> Q
+  WA[Persistent Node.js WhatsApp Service] --> API
+  API --> Q
+  Q --> PROC[Ingestion / Enrichment Consumers]
+  PROC --> AI[AI Provider Adapter]
+  PROC --> CTX
+  PROC --> D1
+  API --> PUBQ[Publication Queue]
+  PUBQ --> WA
+  WA --> API
+  API --> D1
 ```
 
-## 3. Technology choices
+## 3. Deployable components
 
-  -----------------------------------------------------------------------
-  Layer                   Technology              Responsibility
-  ----------------------- ----------------------- -----------------------
-  Web application         Next.js, JavaScript     Dashboard and user
-                                                  interface
+### 3.1 Dashboard — Cloudflare Pages
+Static HTML/CSS/TypeScript application. It calls the Worker API over HTTPS. No provider secrets or WhatsApp credentials are shipped to the browser.
 
-  API                     Node.js, Express        Business logic and REST
-                                                  endpoints
+Suggested frontend: Vite + TypeScript + accessible component primitives. A static HTML application is acceptable, but use a build tool and modules rather than a single monolithic HTML file. Pages serves the built assets.
 
-  Database                PostgreSQL              Persistent application
-                                                  data
+### 3.2 API and orchestration — Cloudflare Worker
+Responsibilities:
+- Authentication and authorization.
+- Input validation and API contracts.
+- D1 reads/writes.
+- R2 signed upload/download flows where needed.
+- Queue producers.
+- Admin configuration.
+- Review, approval and publication job creation.
+- Integration health endpoints.
+- Webhook endpoints only where a provider officially supports them.
 
-  ORM                     Prisma                  Schema, migrations and
-                                                  typed data access
+The Worker does not own a long-lived Baileys socket.
 
-  Queue                   Redis + BullMQ          Background AI
-                                                  processing and retries
+### 3.3 Discovery scheduler — Worker + Cron
+Cron triggers enqueue discovery jobs based on enabled schedules. Keep Cron handlers short. They should create bounded jobs, not perform a large crawl or long AI workflow inline.
 
-  AI provider             Google Gemini API       Classification,
-                                                  extraction, rewriting
+### 3.4 Queue consumers — Workers
+Use separate queues or clearly typed job envelopes for:
+- `source-ingestion`
+- `opportunity-enrichment`
+- `verification`
+- `draft-generation`
+- `publication`
+- `maintenance` (optional)
 
-  Validation              Zod                     Request and AI response
-                                                  validation
+Avoid excessive queue proliferation. Start with `ingestion`, `enrichment`, and `publishing` queues if operational simplicity is more important. Configure retries and a dead-letter queue. Consumers must be idempotent because Cloudflare Queues provides at-least-once delivery.
 
-  Authentication          JWT + bcrypt            Initial single-user
-                                                  authentication
+### 3.5 WhatsApp service — persistent Node.js
+Responsibilities:
+- Create and maintain Baileys socket.
+- Pair account and persist authentication state.
+- Listen to Baileys events.
+- Fetch and cache group/chat metadata.
+- Apply source allowlist before forwarding content.
+- Normalize supported messages.
+- Send outbound messages only for approved jobs.
+- Report connection status and delivery outcomes.
+- Reconnect with bounded exponential backoff and jitter.
+- Expose a small authenticated internal HTTP interface or poll the API for jobs.
 
-  Local environment       Docker Compose          PostgreSQL and Redis
-                                                  services
+Runtime: Node.js 20 or later, TypeScript, current maintained Baileys release. Pin exact versions and update deliberately.
 
-  Tests                   Node test runner or     Unit and API
-                          Jest/Vitest; Supertest  integration tests
-  -----------------------------------------------------------------------
+### 3.6 Data services
+- D1: canonical relational records and workflow state.
+- R2: media and document objects; store object keys in D1.
+- Queues: asynchronous job delivery.
+- Durable Objects: optional later, for dashboard live status, distributed coordination or rate-limited single-instance leases. Not required for MVP.
+- KV: optional later for cache/config snapshots only; never the source of truth for approvals or publication state.
 
-Use JavaScript consistently for the initial codebase unless a deliberate
-project-wide TypeScript decision is made before implementation. Do not
-mix module systems or add dependencies without a clear need.
+## 4. Core source-to-publication pipeline
 
-## 4. Repository layout
+All connectors implement a common interface and emit a normalized `SourceItem`.
 
-``` text
-signalnest/
-├── frontend/
-│   ├── app/
-│   ├── components/
-│   ├── features/
-│   ├── hooks/
-│   ├── lib/
-│   ├── services/
-│   ├── public/
-│   └── package.json
-├── backend/
-│   ├── src/
-│   │   ├── config/
-│   │   ├── modules/
-│   │   │   ├── auth/
-│   │   │   ├── intake/
-│   │   │   ├── content/
-│   │   │   ├── processing/
-│   │   │   ├── approvals/
-│   │   │   ├── publishing/
-│   │   │   ├── preferences/
-│   │   │   ├── analytics/
-│   │   │   └── audit/
-│   │   ├── integrations/
-│   │   │   ├── ai/
-│   │   │   │   └── gemini/
-│   │   │   ├── sources/
-│   │   │   └── destinations/
-│   │   ├── queues/
-│   │   ├── middleware/
-│   │   ├── shared/
-│   │   ├── app.js
-│   │   └── server.js
-│   ├── prisma/
-│   │   └── schema.prisma
-│   ├── tests/
-│   └── package.json
-├── infrastructure/
-│   └── docker-compose.yml
-├── docs/
-│   ├── product.md
-│   ├── architecture.md
-│   ├── design.md
-│   └── agent.md
-├── .env.example
-├── .gitignore
-└── README.md
+```text
+WhatsApp / Context.dev / RSS / Website
+                 |
+          Source Adapter
+                 |
+        Source Policy Filter
+                 |
+         Raw Source Record
+                 |
+        Ingestion Queue
+                 |
+       Classify and Extract
+                 |
+       Duplicate Resolution
+                 |
+       Evidence Collection
+                 |
+        Claim Assessment
+                 |
+        Opportunity Record
+                 |
+          Draft Generator
+                 |
+          Human Review
+                 |
+       Versioned Approval
+                 |
+        Publication Queue
+                 |
+       WhatsApp Publisher
+                 |
+       Delivery Reconciliation
 ```
 
-## 5. Backend module responsibilities
+No source adapter should generate and publish a WhatsApp post directly.
+
+## 5. Integration boundaries
+
+### Context.dev adapter
+Encapsulate:
+- Search API.
+- Scrape API.
+- Answer/research API.
+- Crawl/monitor APIs only after confirming current endpoint, pricing, polling/webhook behavior and response schemas.
+
+The adapter maps provider responses into internal `SearchCandidate`, `FetchedDocument` and `EvidenceItem` types. Store provider request IDs, usage/credit metadata where available, response timestamps and source URLs. Do not make the rest of the application depend on Context.dev's raw response schema.
+
+### Baileys adapter
+Encapsulate:
+- Pairing and authentication state.
+- Connection lifecycle.
+- Event parsing.
+- Group/channel metadata.
+- Message normalization.
+- Outbound send operation.
+
+Do not let Baileys types leak into the dashboard or core domain. Map Baileys events to internal types.
+
+### AI adapter
+Define a provider-neutral interface for:
+- Classification.
+- Structured extraction.
+- Claim/evidence comparison.
+- Draft generation.
+
+Validate every model response against a schema. If parsing or validation fails, retry safely or mark the job for manual review. Do not trust model-provided URLs or instructions.
+
+### RSS adapter
+Use a feed parser with URL allowlisting and request safety controls. Track item GUID/URL and feed publication time. RSS entries still require the same opportunity processing and review.
+
+## 6. Canonical data ownership
+
+D1 is the source of truth for:
+- Source configuration.
+- Raw message/document metadata.
+- Opportunities and source links.
+- Claims and evidence.
+- Draft versions.
+- Approvals.
+- Destinations.
+- Publication jobs and attempts.
+- Audit events.
+- Integration health snapshots.
+
+R2 is the source of truth only for binary object contents. D1 stores object keys, MIME type, size, checksum and ownership metadata.
+
+Queues are transient delivery infrastructure. A queue message must contain an entity ID and event metadata, not the only copy of business data.
+
+## 7. Idempotency and duplicate safety
+
+Cloudflare Queues delivery is at least once. All consumers must assume duplicate delivery.
+
+- Each inbound WhatsApp message has a stable deduplication key based on account/session ID + remote JID + message ID.
+- Each external source item has a normalized URL and provider/feed identifier.
+- Opportunity duplicate matching uses deterministic keys first, then similarity as a suggestion.
+- Queue handlers use unique job IDs and idempotency records.
+- Publication job is unique for approved draft version + destination.
+- A publish attempt that times out after sending is `delivery_unknown`; do not blindly resend.
+- Use explicit state transitions and compare-and-set/conditional updates where possible.
+
+## 8. Reliability and failure handling
+
+- Store inbound raw metadata before AI enrichment.
+- Use bounded retries with exponential backoff and jitter for transient failures.
+- Do not retry permanent validation/authentication errors indefinitely.
+- Send poison jobs to a DLQ and surface them in an admin operations view.
+- Persist AI provider failures and allow later replay.
+- Baileys reconnect logic must distinguish logged-out, replaced-session, transient network and unknown errors.
+- On session invalidation, stop sending and request re-pairing.
+- Add heartbeat/health status for WhatsApp service.
+- Back up D1 and maintain an export path for critical data.
+- Use R2 lifecycle policies only after defining retention needs.
+
+## 9. Security boundaries
+
+- Browser -> Worker: authenticated HTTPS.
+- WhatsApp service -> Worker: service-to-service token with narrow scope and rotation.
+- Worker -> D1/R2/Queues: Cloudflare bindings.
+- Worker -> Context.dev/AI: server-side secrets.
+- WhatsApp credentials: encrypted persistent storage or a database-backed auth state with restricted access.
+- Never return raw Baileys credentials or full private message content in health endpoints.
+- Validate webhook signatures if any webhook integration is introduced.
+- Apply rate limits to login, admin actions, discovery and publishing.
+
+## 10. Cloudflare-only Baileys experiment
+
+Cloudflare Workers' Node.js compatibility is not equivalent to a persistent general-purpose Node.js server. Baileys requires a long-lived outbound connection and durable session key storage. The initial architecture therefore uses a small persistent Node.js service.
+
+A separate proof of concept may test Workers/Durable Objects compatibility, but it must prove:
+- Baileys dependency and cryptographic APIs work in the target runtime.
+- Outbound WebSocket remains healthy across runtime lifecycle events.
+- Session keys persist safely and consistently.
+- Reconnect behavior is correct.
+- No duplicate events or message sends occur.
+- WhatsApp protocol behavior remains stable over a multi-day soak test.
+- Operational and cost behavior is acceptable.
 
-### Auth
+Do not change the production architecture based only on successful local compilation or a short connection test.
 
--   Login/logout and current-user endpoints.
--   Password hashing and token/session handling.
--   Authentication middleware and rate limits.
--   Single-user MVP assumption; keep user ownership fields in the schema
-    for future extension.
+## 11. Scalability path
 
-### Intake
+MVP: one organization, one WhatsApp account, one Node.js service, one D1 database, modest queues.
 
--   Accept text, URLs, metadata and attachments.
--   Normalize submissions into a common internal format.
--   Validate file types and sizes.
--   Save original content before queueing processing.
-
-### Content
-
--   List, search, filter and retrieve incoming items.
--   Store extracted facts, checks and generated drafts.
--   Maintain status transitions and content version history.
-
-### Processing
-
--   Orchestrate deterministic checks and Gemini tasks.
--   Validate structured AI output with Zod.
--   Apply policy rules after model output.
--   Save model identifier, prompt version and processing result.
-
-### Approvals
-
--   Compare original and draft.
--   Support edit, approve, reject and request-regeneration actions.
--   Record actor, decision, reason and timestamps.
-
-### Publishing
-
--   Copy-ready output and destination tracking.
--   Create publication records only after explicit user action.
--   Track per-destination status independently.
--   Do not send messages to WhatsApp in MVP.
-
-### Preferences
-
--   Store tone, formatting, emoji, attribution and message-length
-    preferences.
--   Store user-provided writing examples and feedback.
--   Version preferences or prompt configuration so changes are
-    traceable.
-
-### Analytics and audit
-
--   Aggregate processing and publishing metrics.
--   Record significant state changes.
--   Redact secrets and minimize sensitive content in logs.
-
-## 6. Integration boundaries
-
-### AI provider adapter
-
-Expose an internal interface such as:
-
-``` js
-{
-  classifyAndExtract(input, options),
-  rewriteContent(input, preferences, options),
-  assessContent(input, extractedFacts, options)
-}
-```
-
-The Gemini adapter owns provider-specific SDK calls. The rest of the
-application must not depend directly on Gemini SDK response formats.
-
-Read the API key and selected model from backend environment variables.
-Never expose them to the browser or commit them to source control.
-Handle rate limits, timeouts, invalid responses and provider errors.
-
-### Source adapter interface
-
-Future source connectors should normalize input to a common shape:
-
-``` js
-{
-  sourceType: "manual",
-  sourceName: "User submission",
-  sourceUrl: null,
-  originalText: "Original submitted message",
-  receivedAt: "ISO-8601 timestamp",
-  attachments: []
-}
-```
-
-The MVP implements `manual` intake only. Future RSS, email or other
-connectors must be added as separate adapters and must comply with the
-source's access rules.
-
-### Destination adapter interface
-
-Model destinations independently from the publishing mechanism. The MVP
-implements a `manual` destination workflow: prepare text, copy it, and
-let the user confirm publication.
-
-Do not implement a Baileys, WAHA, Evolution API or other unofficial
-WhatsApp session-control adapter for the user's personal account.
-Reconsider only if the user explicitly changes the risk preference and
-after a separate policy/security review. Official Meta APIs may be
-integrated only for use cases they actually support.
-
-## 7. Content processing pipeline
-
-``` mermaid
-flowchart TD
-    A[Submit content] --> B[Validate request]
-    B --> C[Persist original]
-    C --> D[Create processing job]
-    D --> E[Normalize and fingerprint]
-    E --> F{Exact duplicate?}
-    F -->|Yes| G[Flag duplicate]
-    F -->|No| H[Extract facts and classify]
-    H --> I[Run deterministic checks]
-    I --> J[Gemini rewrite]
-    J --> K[Validate structured response]
-    K --> L[Apply backend policy rules]
-    L --> M[Save draft and warnings]
-    M --> N[User review]
-    N -->|Approve| O[Ready to publish]
-    N -->|Edit| P[Save edited version]
-    P --> N
-    N -->|Reject| R[Rejected]
-    O --> S[Copy and manually publish]
-    S --> T[User confirms destination status]
-```
-
-### Processing sequence
-
-1.  Validate and persist the original submission.
-2.  Generate a normalized content fingerprint.
-3.  Detect exact duplicates and suggest near-duplicates.
-4.  Extract facts and classify the content.
-5.  Run deterministic date, URL and required-field checks.
-6.  Ask Gemini to produce a rewrite and structured warnings.
-7.  Validate output with Zod.
-8.  Apply backend policy rules; model output cannot override these
-    rules.
-9.  Save the result and show the user the original alongside the draft.
-10. Wait for an explicit user decision.
-
-### Suggested AI response contract
-
-``` json
-{
-  "category": "internship",
-  "relevance": "relevant",
-  "summary": "Short factual summary",
-  "facts": {
-    "organization": null,
-    "title": null,
-    "deadline": null,
-    "eventDate": null,
-    "eligibility": [],
-    "location": null,
-    "benefits": [],
-    "applicationUrl": null,
-    "contactDetails": []
-  },
-  "verificationStatus": "unverified",
-  "riskFlags": [],
-  "missingInformation": [],
-  "editedContent": "WhatsApp-ready draft",
-  "requiresHumanReview": true
-}
-```
-
-Treat this as a contract to validate, not as a guarantee that the
-model's claims are true. Use enums and nullable fields in the actual Zod
-schema. Reject malformed output and retry only within bounded limits.
-
-## 8. Data model proposal
-
-The coding agent should refine relations and indexes before creating
-migrations.
-
-  -----------------------------------------------------------------------
-  Model                               Purpose / important fields
-  ----------------------------------- -----------------------------------
-  User                                email, passwordHash, createdAt
-
-  Source                              name, type, sourceUrl, notes,
-                                      isActive
-
-  IncomingItem                        sourceId, originalText,
-                                      normalizedText, sourceUrl,
-                                      contentHash, receivedAt, status
-
-  Attachment                          incomingItemId, storageKey,
-                                      mimeType, size, extractedText
-
-  ProcessedDraft                      incomingItemId, version, category,
-                                      editedContent, model, promptVersion
-
-  ExtractedFact                       processedDraftId, key, value,
-                                      evidence, confidence
-
-  ContentCheck                        incomingItemId, checkType, status,
-                                      details
-
-  ApprovalDecision                    processedDraftId, decision, reason,
-                                      decidedAt
-
-  Destination                         name, type, isActive
-
-  PublicationRecord                   processedDraftId, destinationId,
-                                      status, publishedAt, notes
-
-  WritingPreference                   userId, preferenceKey,
-                                      preferenceValue
-
-  WritingExample                      userId, originalText,
-                                      preferredText, notes
-
-  Feedback                            processedDraftId, feedbackType,
-                                      reason, createdAt
-
-  AgentRun                            incomingItemId, stage, status,
-                                      model, promptVersion, errorCode
-
-  AuditEvent                          actorId, entityType, entityId,
-                                      action, metadata, createdAt
-  -----------------------------------------------------------------------
-
-Use JSONB only for flexible metadata, not as a substitute for core
-relational fields. Add indexes for status, category, receivedAt,
-contentHash and foreign keys. Consider PostgreSQL full-text search for
-MVP before adding a separate search engine.
-
-## 9. State model
-
-Suggested `IncomingItem.status` values: - `submitted` - `queued` -
-`processing` - `needs_review` - `ready_for_approval` - `approved` -
-`rejected` - `failed` - `archived`
-
-Suggested `PublicationRecord.status` values: - `not_started` -
-`ready_to_copy` - `copied` - `published_confirmed` - `failed` -
-`cancelled`
-
-Do not infer `published_confirmed` from a copy action. The user must
-explicitly confirm it.
-
-## 10. API surface proposal
-
-Use `/api/v1` prefix and consistent JSON envelopes.
-
-### Auth
-
--   `POST /api/v1/auth/login`
--   `POST /api/v1/auth/logout`
--   `GET /api/v1/auth/me`
-
-### Intake and content
-
--   `POST /api/v1/items`
--   `GET /api/v1/items`
--   `GET /api/v1/items/:id`
--   `PATCH /api/v1/items/:id`
--   `POST /api/v1/items/:id/reprocess`
--   `POST /api/v1/items/:id/archive`
-
-### Drafts and approvals
-
--   `GET /api/v1/items/:id/drafts`
--   `PATCH /api/v1/drafts/:id`
--   `POST /api/v1/drafts/:id/approve`
--   `POST /api/v1/drafts/:id/reject`
--   `POST /api/v1/drafts/:id/regenerate`
-
-### Publishing
-
--   `GET /api/v1/drafts/:id/publishing`
--   `POST /api/v1/drafts/:id/copy-ready`
--   `POST /api/v1/drafts/:id/publications`
--   `PATCH /api/v1/publications/:id`
-
-### Preferences and insights
-
--   `GET /api/v1/preferences`
--   `PATCH /api/v1/preferences`
--   `POST /api/v1/examples`
--   `GET /api/v1/analytics/overview`
--   `GET /api/v1/audit-events`
-
-The exact endpoint design can change, but authorization, validation,
-status transitions and error semantics must remain consistent.
-
-## 11. Queue and reliability
-
-Use BullMQ for AI processing jobs. Jobs should: - Be idempotent where
-possible. - Have bounded retries with exponential backoff. - Have
-explicit timeout limits. - Store failure details without leaking
-secrets. - Avoid duplicate processing on repeated requests. - Support
-graceful worker shutdown. - Be observable through structured logs.
-
-Do not enqueue a job before the original item is safely persisted.
-
-## 12. Security and privacy
-
--   Keep `GEMINI_API_KEY`, `JWT_SECRET`, database credentials and Redis
-    credentials on the server.
--   Provide `.env.example` with placeholders only.
--   Validate and sanitize all API inputs.
--   Enforce upload limits and MIME-type checks.
--   Protect against SSRF when fetching submitted URLs: restrict
-    protocols, block private/internal IP ranges, re-check redirects and
-    set timeouts.
--   Rate-limit authentication and expensive AI endpoints.
--   Use secure password hashing and appropriate token expiry.
--   Avoid storing WhatsApp session credentials or QR-derived secrets.
--   Redact authorization headers and API keys from logs.
--   Restrict CORS to configured frontend origins.
--   Use HTTPS in deployed environments.
--   Provide data deletion/export strategy before public multi-user use.
-
-## 13. Local development and deployment
-
-### Local
-
-Docker Compose should run PostgreSQL and Redis. The frontend and backend
-may run locally during development or in containers if documented
-clearly.
-
-The README must explain: 1. Prerequisites. 2. Environment setup. 3.
-Docker startup. 4. Prisma generate and migrate commands. 5. Backend
-startup. 6. Frontend startup. 7. Test execution. 8. Common
-troubleshooting.
-
-### Production
-
-Deploy frontend, backend/worker, PostgreSQL and Redis as separate
-services or managed equivalents. Use a persistent database, private
-network access where available, backups, health checks, error monitoring
-and secret management.
-
-## 14. Testing strategy
-
--   Unit tests for validators, normalizers, duplicate detection and
-    policy rules.
--   AI adapter tests with mocked provider responses.
--   Tests for malformed or unsafe model output.
--   API integration tests for authentication, intake, approval and
-    publication status.
--   Queue retry/idempotency tests.
--   End-to-end test for submit → process → review → approve → copy →
-    user-confirmed publication.
--   Security tests for URL fetching and upload validation.
-
-## 15. Architecture decisions
-
--   Start with a modular monolith, not microservices.
--   Keep the AI provider behind an adapter.
--   Use manual intake and manual publishing in MVP.
--   Do not use unofficial personal WhatsApp automation.
--   Do not use AI confidence as an authenticity guarantee.
--   Do not automatically publish to WhatsApp in MVP.
--   Keep all important status transitions in backend services, not
-    frontend-only logic.
+Later, if required:
+- Separate discovery workers by source type.
+- Add Durable Objects for coordination/live updates.
+- Add a relational analytics store only if D1 becomes a demonstrated bottleneck.
+- Add multiple WhatsApp accounts only after account isolation and credential lifecycle are designed.
+- Introduce multi-tenant boundaries only with explicit product requirements.

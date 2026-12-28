@@ -1,300 +1,253 @@
-# SignalNest --- UX and Visual Design Specification
+# Product Design Specification — Oppora
 
-**Document status:** MVP design direction\
-**Version:** 1.0\
-**Date:** 18 December 2026
+## 1. Design direction
 
-## 1. Design objective
+Oppora should feel like a focused editorial and operations workspace, not a generic chatbot dashboard.
 
-Design a calm, efficient workspace for collecting, reviewing and
-preparing community information. The interface should make it easy to
-understand what arrived, what the AI found, what needs attention and
-what is ready to publish.
+The interface should help one administrator answer four questions quickly:
+1. What new opportunities have been discovered?
+2. Which ones are relevant and supported by evidence?
+3. Which drafts need my attention?
+4. What has actually been published?
 
-SignalNest is a productivity dashboard, not a social network and not a
-WhatsApp clone.
+Brand owner: Horlar Jnr Academic Edge. The visual direction should align with the owner's established green-and-white education brand, while remaining restrained and readable. Treat the exact palette and logo asset as configurable brand tokens until final assets are supplied.
 
-## 2. Brand direction
+## 2. Visual principles
 
-**Name:** SignalNest\
-**Tagline:** Good information. Clearly delivered.
+- Clean, modern, calm and trustworthy.
+- Strong information hierarchy; avoid excessive cards and borders.
+- Use whitespace and typography before decoration.
+- Green is the primary brand accent, not a background for every panel.
+- Neutral surfaces for most content.
+- Status colors are semantic and consistent.
+- No decorative gradients, oversized hero illustrations or unnecessary charts in the admin workspace.
+- Desktop-first operational density with responsive tablet/mobile layouts.
+- Accessible contrast, keyboard navigation and visible focus states.
+- Use icons consistently; pair unfamiliar icons with labels.
 
-### Brand personality
+## 3. Design tokens (provisional)
 
--   Clear and trustworthy
--   Helpful, not overly playful
--   Modern and focused
--   Organized and dependable
--   Human-controlled, AI-assisted
+```css
+:root {
+  --color-brand: #167A52;
+  --color-brand-strong: #105C3D;
+  --color-brand-soft: #EAF5EF;
+  --color-text: #17211C;
+  --color-text-muted: #66736B;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F6F8F6;
+  --color-border: #E3E9E4;
+  --color-success: #16834A;
+  --color-warning: #A96A00;
+  --color-danger: #C03935;
+  --color-info: #2865A8;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-panel: 0 2px 12px rgb(20 40 28 / 5%);
+}
+```
 
-### Visual metaphor
+These are initial tokens, not immutable brand standards. Verify against the approved logo and brand assets before final visual implementation. Dark mode is optional and not an MVP blocker.
 
-A "signal" represents useful information among noise. A "nest"
-represents a place where information is gathered, organized and prepared
-before it is shared.
+Typography:
+- Use a highly readable sans-serif such as Inter or a system font stack.
+- Use tabular numerals for dates, counts and deadlines.
+- Avoid tiny text for important metadata.
 
-### Logo direction
+## 4. Information architecture
 
-Use a simple abstract mark combining: - A signal/wave or small spark to
-represent discovery. - A contained shape or rounded frame to represent
-curation and organization.
+Primary navigation:
+- Overview
+- Discoveries
+- Opportunities
+- Review queue
+- Published
+- Sources
+  - WhatsApp
+  - Websites & RSS
+  - Discovery queries
+- Categories
+- Settings
+  - Brand & publishing
+  - Integrations
+  - Security
+  - Operations
 
-Avoid WhatsApp's official logo, green speech-bubble imitation or any
-visual treatment that implies SignalNest is owned by or officially
-affiliated with Meta or WhatsApp.
+Do not add separate review queues for WhatsApp and web discoveries. Source filters belong inside the unified Discoveries and Opportunities views.
 
-## 3. Color system
+## 5. Main screens
 
-Recommended palette:
+### Overview
+Purpose: operational summary, not a vanity analytics page.
 
-  Token     Hex         Usage
-  --------- ----------- ---------------------------------------
-  Ink       `#14231F`   Primary text and dark surfaces
-  Forest    `#174C3C`   Primary brand action
-  Emerald   `#247A5A`   Active states and accents
-  Mint      `#DDF3E7`   Soft highlights and selected surfaces
-  Canvas    `#F6F8F6`   Main application background
-  Surface   `#FFFFFF`   Cards and panels
-  Border    `#E2E9E3`   Dividers and outlines
-  Muted     `#69766E`   Secondary text
-  Warning   `#A96812`   Warnings and review-needed states
-  Danger    `#B33B36`   Errors and rejection states
-  Success   `#247A5A`   Confirmed successful states
+Show:
+- WhatsApp connection status.
+- Last successful discovery run.
+- New opportunities today/this week.
+- Items awaiting review.
+- Failed jobs requiring attention.
+- Recent publication outcomes.
+- Quick actions: run discovery, add source, review queue.
 
-Use semantic color tokens rather than hardcoding colors in components.
-Maintain accessible contrast, especially for small text and status
-labels.
+Avoid invented data. Empty states must explain what action creates data.
 
-## 4. Typography
+### Discoveries
+A unified incoming feed with filters:
+- Source type.
+- Category.
+- Collected date.
+- Relevance.
+- Processing status.
+- Geographic relevance.
+- Duplicate/new.
 
--   Primary font: Inter or Geist Sans.
--   Use a clear type scale with restrained heading sizes.
--   Body text should be comfortable for long announcement previews.
--   Use tabular numerals for dates, counts and analytics.
--   Avoid excessive uppercase labels and decorative display fonts.
+Each row/card shows:
+- Opportunity headline or extracted title.
+- Source label and source link.
+- Category.
+- Deadline if extracted.
+- Processing/verification status.
+- Duplicate indicator.
+- Collected timestamp.
 
-## 5. Layout and navigation
+### Opportunity detail
+Use a two-column layout on desktop:
+- Main column: title, summary, eligibility, benefits, requirements, deadline, application steps, target audience, geographic scope.
+- Side panel: sources, evidence, claim assessments, source reputation, processing history and actions.
 
-### Desktop shell
+Clearly distinguish extracted facts from AI-generated summaries.
 
--   Left sidebar: approximately 240--260 px.
--   Top bar: page title, global search or quick action,
-    profile/settings.
--   Main content: responsive centered workspace with a comfortable
-    maximum width.
--   Use a consistent spacing scale based on 4 px increments.
--   Cards should have subtle borders and restrained shadows.
-
-### Primary navigation
-
-1.  Overview
-2.  Inbox
-3.  Review queue
-4.  Published
-5.  Sources
-6.  Writing style
-7.  Analytics
-8.  Settings
-
-The primary action **Add content** should be consistently accessible.
-
-### Mobile
-
--   Sidebar becomes a compact drawer or bottom navigation for key
-    sections.
--   Keep review actions reachable without horizontal scrolling.
--   Stack original and edited content vertically.
--   Use full-width primary actions.
--   Ensure dialogs fit small screens and remain scrollable.
-
-## 6. Information architecture and screen specifications
-
-### 6.1 Login
-
--   Product mark and name.
--   Short statement explaining the workspace.
--   Email and password fields.
--   Clear error and loading states.
--   No unnecessary registration flow for the initial personal-use MVP; a
-    secure first-user setup may be used.
-
-### 6.2 Overview dashboard
-
-Purpose: show the current state at a glance.
-
-Suggested components: - Greeting and date. - "Add content" primary
-action. - Metric cards: received, needs review, ready to publish,
-published this week. - Recent submissions list. - Review queue
-preview. - Category distribution or recent activity. - Empty state with
-a clear first action.
-
-Do not show invented analytics. Empty or unavailable metrics should have
-honest zero/empty states.
-
-### 6.3 Add content
-
-A focused submission form: - Large text area for pasted message. -
-Optional source name. - Source type selector (WhatsApp group, WhatsApp
-Channel, website, RSS, other). - Optional source URL. - Optional date
-received. - Attachment uploader with accepted types and size guidance. -
-Optional notes. - Submit and process action.
-
-Show a privacy note: submitted content is sent to the configured AI
-provider for processing when AI processing is enabled.
-
-### 6.4 Inbox
-
--   Search input.
--   Filters for category, status, source and date.
--   Sort by newest or oldest.
--   Each row/card shows title or first-line preview, category, source,
-    received date and status.
--   Clear indication of duplicate or review flags.
--   Bulk actions should be deferred unless their behavior is safe and
-    obvious.
-
-### 6.5 Content review/detail
-
+### Review queue
 This is the most important screen.
 
-Recommended layout: - Header with category, status and source. - Warning
-strip for unresolved issues. - Two-column desktop comparison: - Original
-submission. - AI-generated draft. - Mobile: stacked original then
-draft. - Extracted facts panel with evidence/source context. - Checks
-panel: deadline, URL, missing facts, possible duplicate, verification
-status. - Actions: edit, regenerate, approve, reject. - Regenerate
-controls: tone and optional instruction. - Show that "unverified" does
-not mean false and "AI confidence" does not prove authenticity.
+Show one opportunity at a time or a compact review list. For each item:
+- Exact draft preview.
+- Structured opportunity facts.
+- Original source links.
+- Evidence and conflicting information.
+- Missing/uncertain facts.
+- Editable message body.
+- Destination selection.
+- Approve and publish, reject, or return for editing.
 
-The user must be able to inspect the original before approving.
+The approval action must clearly state which exact version and destinations are being approved. Editing after approval invalidates the approval.
 
-### 6.6 Review queue
+### Published
+Show:
+- Post content.
+- Destination.
+- Published timestamp.
+- Delivery status.
+- External message reference where available.
+- Source opportunity.
+- Attempts and errors.
 
--   Prioritized list of items requiring attention.
--   Show reason for review.
--   Quick open action.
--   Do not make a risky item appear safe solely because it has a high
-    model confidence score.
+Do not label a post as published merely because a job was queued.
 
-### 6.7 Published history
+### Sources
+WhatsApp:
+- Connection status and paired account label (mask sensitive identifiers).
+- QR/pairing state.
+- Available groups/channels.
+- Explicit monitoring toggle per source.
+- Category filters.
+- Last message received and last successful sync.
+- Pause/resume source.
+- Clear warning that adding a connection does not automatically enable every chat.
 
--   List approved drafts and their destinations.
--   Separate per-destination states for WhatsApp Channel and Group.
--   Status vocabulary: Ready to copy, Copied, Published (confirmed by
-    you), Not published.
--   Allow the user to record date/time and notes.
--   Never infer successful publication from copying text.
+Websites & RSS:
+- Add feed URL/site URL.
+- Display validation result.
+- Enable/disable.
+- Last checked and last successful fetch.
+- Category and region preferences.
+- Respect robots.txt, terms and access controls; do not bypass access restrictions.
 
-### 6.8 Sources
+Discovery queries:
+- Query name and natural-language instruction.
+- Categories.
+- Region and audience.
+- Schedule.
+- Enabled state.
+- Last run and result count.
+- Estimated provider usage if available.
 
-For MVP, this is a lightweight source directory: - Source name and
-type. - Optional URL and notes. - Active/inactive state for future feed
-integrations. - Count of submissions from each source. - No automatic
-WhatsApp group scanning controls.
+### Settings
+- Brand name and tagline.
+- Default post signature.
+- Default publishing destinations.
+- Time zone (default Africa/Lagos, configurable).
+- AI provider and model configuration.
+- Context.dev key status (never display the secret).
+- Retention settings.
+- Admin authentication and service tokens.
+- Audit log and system health.
 
-### 6.9 Writing style
+## 6. Status language
 
--   Tone selector: Balanced, Professional & concise, Engaging.
--   Message structure preferences.
--   Emoji preference: none, minimal, moderate.
--   Attribution preference.
--   Preferred call-to-action behavior.
--   Saved examples: original message and user's preferred rewrite.
--   Explain that examples guide generation; they do not train or
-    fine-tune Gemini.
+Use distinct labels:
+- Source confidence: Official / Recognized / Community / Unknown.
+- Claim assessment: Supported / Conflicting / Unconfirmed / Expired / Disputed.
+- Processing state: New / Processing / Needs review / Ready for review / Failed.
+- Editorial state: Draft / Approved / Rejected / Published / Archived.
+- Delivery state: Queued / Sending / Sent / Failed / Delivery unknown.
 
-### 6.10 Settings
+Do not collapse these into one ambiguous “Verified” badge.
 
--   Account and security.
--   AI provider/model configuration status (never reveal secret key).
--   Data and retention controls.
--   Notification/reminder preferences.
--   Export/delete data.
--   About and integration limitations.
+## 7. Interaction rules
 
-### 6.11 Activity log
+- Dangerous actions (disconnect, delete source, revoke token) require confirmation.
+- Approval requires explicit destination selection and preview.
+- Publishing button is disabled when no destination is selected or draft is empty.
+- Show unsaved changes.
+- Show errors next to the affected operation with a recovery action.
+- Long-running discovery jobs show progress/state and can be safely revisited.
+- Never show a success toast before the server confirms success.
+- Use optimistic updates only for reversible UI state, never for publication outcomes.
+- Support pagination or cursor-based loading for long lists.
+- Search should be debounced and server-side for large datasets.
 
--   Timestamp, item, action, stage and outcome.
--   Filter by event type.
--   Show user-facing errors and safe diagnostic identifiers.
--   Never display secrets or raw authorization tokens.
+## 8. Responsive behavior
 
-## 7. Components and interaction patterns
+Desktop:
+- Persistent left navigation.
+- Main content with readable max width.
+- Opportunity detail uses two columns.
 
-### Status chips
+Tablet:
+- Collapsible navigation.
+- Two-column detail may collapse when space is limited.
 
-Use restrained semantic badges: - Submitted - Processing - Needs
-review - Ready for approval - Approved - Rejected - Failed - Published
-(user-confirmed)
+Mobile:
+- Navigation becomes a drawer.
+- Review workflow remains fully functional.
+- Approval preview and destination selection must be accessible without horizontal scrolling.
+- Tables become stacked list rows or horizontally scrollable only when unavoidable.
 
-Do not use color as the only indicator; include text labels and
-accessible semantics.
+## 9. Accessibility
 
-### Cards and tables
+- Meet WCAG 2.2 AA as a target.
+- Use semantic HTML and labels.
+- All actions keyboard-accessible.
+- Focus must remain visible.
+- Status must not rely on color alone.
+- Respect reduced-motion preference.
+- Dialogs must trap focus and restore focus on close.
+- Form errors must be programmatically associated with fields.
 
--   Prefer clear typography and spacing over heavy shadows.
--   Use tables on desktop for dense lists; switch to stacked cards on
-    mobile.
--   Keep important source and status information visible.
+## 10. Content design and brand voice
 
-### Buttons
+Voice: helpful, clear, professional, encouraging and concise.
 
--   Primary: one clear primary action per view.
--   Secondary: neutral outline or subtle surface.
--   Destructive: visually distinct and require confirmation where
-    appropriate.
--   Disabled states must explain why an action is unavailable.
+Post structure:
+1. Clear opportunity headline.
+2. One- or two-sentence summary.
+3. Who can apply / eligibility.
+4. Key benefits or prize/funding.
+5. Deadline with timezone if known.
+6. Application instructions.
+7. Official application/source link.
+8. Short Horlar Jnr Academic Edge sign-off.
 
-### Toasts and feedback
-
--   Confirm saved edits, copied text and status changes.
--   Copy confirmation means text was copied, not published.
--   Errors should explain what the user can do next.
-
-### Dialogs
-
-Use confirmation dialogs for rejection, deletion and destructive
-operations. Avoid confirmation prompts for routine navigation.
-
-## 8. Content presentation rules
-
--   Preserve source URLs as visible, clickable links.
--   Make deadlines and eligibility easy to scan.
--   Use headings and bullets in generated WhatsApp drafts when useful.
--   Avoid excessive emoji, all-caps, fake urgency and clickbait.
--   Keep the draft copyable as plain text with intentional line breaks.
--   Display warnings outside the copyable draft unless the user
-    explicitly chooses to include them.
--   Preserve original message separately from the rewritten draft.
-
-## 9. Accessibility and responsive behavior
-
--   Aim for WCAG 2.2 AA contrast and keyboard accessibility.
--   Every input has a visible label.
--   Focus indicators must be visible.
--   Dialogs manage focus and support keyboard dismissal where
-    appropriate.
--   Do not rely on hover-only interactions.
--   Support narrow mobile widths from approximately 360 px.
--   Respect reduced-motion preferences.
--   Use semantic landmarks and accessible status announcements.
-
-## 10. Motion
-
-Use subtle, purposeful transitions: - Short fade/slide for panels. -
-Clear processing indicator during AI jobs. - No continuous decorative
-animation. - Respect reduced-motion preferences. - Avoid animation that
-delays access to content.
-
-## 11. Design acceptance criteria
-
--   A user can understand the status of each item without opening it.
--   Original and edited text are easy to compare.
--   Warnings and missing facts are clearly visible.
--   The user can edit and approve a draft without hunting for actions.
--   Copying and publication confirmation are clearly distinct.
--   Mobile users can complete the core review workflow.
--   The interface does not imply official WhatsApp affiliation or direct
-    account automation.
--   Color, typography, spacing and components are consistent across all
-    screens.
+Do not use exaggerated claims, fake urgency, excessive emojis or all-caps paragraphs. Keep original official terms intact. Include “details not confirmed” when relevant rather than inventing facts.
