@@ -49,7 +49,7 @@ The initial and primary user. Can configure integrations, select sources, manage
 ### Future editor (not required for MVP)
 May review and prepare drafts but cannot change integrations, security settings or administrator access. Do not implement until there is a real operational need.
 
-There is no public registration in the MVP. Protect the dashboard using a single-owner authentication approach. The exact authentication method is an implementation decision to be finalized before deployment.
+There is no unrestricted public registration in the MVP. Use Clerk for managed authentication with both email/password and Google sign-in. Keep account creation private/invitation-only and explicitly authorize the owner account. The API must enforce application permissions independently of the dashboard UI. Cloudflare Access is not used.
 
 ## 6. Opportunity categories
 

@@ -26,12 +26,20 @@
 - D1 repositories and migrations.
 - R2 upload/download metadata.
 - Queue producer/consumer idempotency.
+- Clerk email/password and Google sign-in flows.
+- Clerk session-token verification by the API (valid, expired, malformed, wrong-issuer and wrong-origin/authorized-party cases).
+- Invitation/private-signup restrictions and unauthorized-user denial.
+- D1 user mapping and server-side role/permission enforcement.
 - Worker API authentication.
 - Context.dev mocked provider responses.
 - AI provider mocked responses.
 - Baileys test account receive/send flow.
 
 ### End-to-end tests
+- Admin login using email/password.
+- Admin login using Google sign-in.
+- Sign-out, session expiry and protected-route behavior.
+- Attempted access by a non-invited/unauthorized account is denied.
 - Admin login.
 - Add and enable a source.
 - Ingest a sample item.

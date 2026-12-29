@@ -13,6 +13,7 @@ Protect:
 ## 2. Secrets and credentials
 
 - Store Cloudflare Worker secrets using Cloudflare secret bindings.
+- Store the Clerk secret key and any Clerk webhook signing secret using the API host/platform secret manager; never expose them to the frontend.
 - Store Node.js service secrets in the hosting provider's secret manager/environment.
 - Never commit `.env`, `.dev.vars`, QR images, Baileys auth files, private keys, tokens or database exports.
 - Never expose secrets to frontend JavaScript.
@@ -25,15 +26,19 @@ Baileys session credentials are high-value secrets and should be treated like pr
 
 ## 3. Authentication and authorization
 
-MVP:
-- No public self-registration.
-- Single owner/admin account.
-- Use a managed identity layer or a well-reviewed session implementation.
-- Prefer secure, HttpOnly, SameSite cookies if cookie sessions are used.
-- Enforce authorization on every API route.
-- Add CSRF protection for cookie-authenticated state-changing requests.
-- Rate-limit login and sensitive endpoints.
-- Require re-authentication for disconnect, token rotation and destination changes where feasible.
+MVP authentication provider: **Clerk**.
+- Support email/password and Google sign-in through Clerk-managed flows/components.
+- Keep registration private/invitation-only; no unrestricted public self-registration.
+- Explicitly authorize the initial owner account. Do not assume that any successfully authenticated Clerk user is automatically an Oppora administrator.
+- Map Clerk's stable user ID to an application user record in D1. Keep application roles and permissions in D1 and enforce them server-side on every protected API route.
+- Verify Clerk session tokens on the API using a maintained Clerk SDK or a correctly configured JWT/JWKS verifier compatible with the runtime. Validate signature, issuer, expiry and authorized party/audience as applicable to the Clerk token configuration.
+- Never trust role, approval or ownership values supplied only by the browser or mutable client-side metadata.
+- Use Clerk's supported session lifecycle, sign-out and revocation behavior. Do not invent a parallel password/session system.
+- Keep Clerk secret keys and OAuth client secrets server-side. The Clerk publishable key may be used in the frontend as documented by Clerk.
+- Configure allowed origins, callback/redirect URLs and Google OAuth credentials explicitly for each environment.
+- If Clerk webhooks are used to synchronize user lifecycle events, verify webhook signatures and make handlers idempotent.
+- Rate-limit sensitive application endpoints and require fresh authentication for especially sensitive actions where feasible.
+- Cloudflare Access is not part of the system and must not be configured as an authentication layer.
 
 Do not rely on hidden UI controls as authorization.
 

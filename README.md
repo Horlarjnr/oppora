@@ -4,7 +4,7 @@
 **Product owner:** Horlar Jnr Academic Edge  
 **Tagline:** Discover opportunities. Share possibilities.  
 **Status:** Pre-implementation specification  
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-29
 
 Oppora is an opportunity-intelligence and publishing platform. It discovers relevant opportunities from selected WhatsApp groups/channels, web search and scraping, official websites, and RSS feeds; normalizes and deduplicates them; gathers evidence; prepares branded drafts; and routes every draft through a controlled editorial workflow before publication.
 
@@ -32,12 +32,14 @@ Oppora is an opportunity-intelligence and publishing platform. It discovers rele
 - An opportunity is not considered verified merely because several groups repeat it.
 - Every published claim must be traceable to one or more source records.
 - Never publish private conversations, personal contact details, or content from a source that is not explicitly enabled.
-- Never expose WhatsApp session credentials or provider API keys to the browser.
+- Never expose WhatsApp session credentials, Clerk secret keys or provider API keys to the browser.
 - Never send a WhatsApp post twice because a queue message was redelivered.
 - A failed discovery or AI job must not delete the original collected content.
 - Do not implement speculative features outside the MVP without updating the product and architecture documents first.
 
 ## Current architecture decision
+
+Use Clerk for managed authentication (email/password and Google sign-in); keep the MVP private/invitation-only and enforce authorization in the API. Cloudflare Access is not used.
 
 Use a Cloudflare-first platform for the dashboard and application backend:
 - Cloudflare Pages for the static dashboard.
@@ -54,3 +56,8 @@ Do not run the production Baileys socket inside a normal request-scoped Worker. 
 ## Scope warning
 
 This is a single-organization product for Horlar Jnr Academic Edge in its first release. Do not build multi-tenant SaaS billing, public user registration, multiple organizations, autonomous publishing, or complex role hierarchies in the MVP.
+
+
+## Updated implementation handoff
+
+Read `implementation-readiness.md` and `agent-start-here.md` before asking a coding agent to implement. The WhatsApp and AI evaluations are specified in `whatsapp-poc.md` and `ai-provider-evaluation.md`.

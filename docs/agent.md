@@ -4,6 +4,9 @@ This file is the operational contract for any coding agent working on Oppora. Re
 
 ## 1. Source of truth and precedence
 
+Before implementation, also read `implementation-readiness.md`, `whatsapp-poc.md`, and `ai-provider-evaluation.md`. Begin with the inspection report in `agent-start-here.md`; do not skip the proof-of-concept gates.
+
+
 Read, in order:
 1. `README.md`
 2. `product.md`
@@ -203,7 +206,20 @@ Never claim a test passed if it was not run.
 - Handle reconnect, logged-out and replaced-session conditions distinctly.
 - Validate group and channel capabilities against the actual account before promising support.
 
-## 12. API and frontend rules
+## 12. Authentication implementation rules
+
+- Use Clerk as the only user-authentication provider; implement both email/password and Google sign-in.
+- Do not implement Cloudflare Access, a custom password store, or a competing session system.
+- Keep Clerk account creation private/invitation-only for the MVP; explicitly authorize the owner account.
+- Use the official Clerk frontend integration appropriate for the existing Vite/React stack and a maintained server-side verification approach compatible with the Cloudflare Worker API.
+- Verify every protected API request server-side. Validate Clerk token signature and claims (issuer, expiry and authorized party/audience as configured).
+- Resolve the authenticated Clerk user ID to an application user in D1. Enforce roles/permissions from trusted server-side records, not browser state or user-editable metadata.
+- Return a clear unauthorized response when the Clerk session is missing/invalid and a forbidden response when the identity lacks permission.
+- Configure Google OAuth credentials, callback URLs and allowed origins per environment. Never commit OAuth secrets or Clerk secret keys.
+- Do not expose Clerk secret keys in frontend code, public environment variables, logs or API responses. The publishable key is the only Clerk key intended for the client.
+- Add tests for both login methods, invalid/expired tokens, unknown users, disabled users, and server-side authorization.
+
+## 13. API and frontend rules
 
 - API responses use a consistent envelope and error format.
 - Validate request and response DTOs.
@@ -214,7 +230,7 @@ Never claim a test passed if it was not run.
 - Do not put API keys or WhatsApp credentials in localStorage.
 - Use accessible semantic HTML and keyboard-operable controls.
 
-## 13. Documentation change rule
+## 14. Documentation change rule
 
 Any change to product scope, architecture, domain state, API contract, data schema, security posture, server requirement or design system must update the relevant document in the same change.
 
