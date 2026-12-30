@@ -1,59 +1,37 @@
-# Product Requirements — Oppora
+# Oppora Product Requirements
 
-## 1. Product summary
+## Product summary
 
-Oppora is an AI-assisted opportunity discovery, verification and publishing workspace operated by Horlar Jnr Academic Edge.
+Oppora is an AI-assisted opportunity discovery, verification and publishing workspace operated by Horlar Jnr Academic Edge. It is an editorial assistant, not an autonomous news publisher and not a guarantee that every opportunity is legitimate.
 
-It collects potential opportunities from explicitly selected WhatsApp groups and channels, public web sources, configured official websites and RSS feeds. It converts source content into structured opportunity records, detects duplicates, gathers supporting evidence, creates a branded draft and presents it to an administrator for review. Approved content can then be published to configured WhatsApp destinations.
+## Problem and goals
 
-Oppora is an editorial assistant, not an autonomous news publisher and not a guarantee that every opportunity is legitimate.
+Useful opportunities are scattered across WhatsApp groups, channels and websites. Manual monitoring is slow, announcements repeat, details are often incomplete or outdated, and copied posts carry noise and unattributed material.
 
-## 2. Problem
+Oppora should:
 
-Useful scholarship, admission, internship, hackathon, fellowship, grant, course and competition announcements are scattered across messaging groups and websites. Manual monitoring is time-consuming. Repeated announcements create noise; source claims may be incomplete, outdated or false; and copying posts often carries unrelated promotional links or unattributed material.
-
-Oppora reduces discovery and editorial effort while keeping a human responsible for publication.
-
-## 3. Product goals
-
-1. Discover relevant opportunities beyond WhatsApp.
-2. Let an administrator explicitly choose which WhatsApp groups/channels are monitored.
+1. Discover relevant opportunities from selected WhatsApp sources and public web sources.
+2. Let the administrator explicitly choose which groups/channels are monitored.
 3. Consolidate repeated announcements into one opportunity with multiple source references.
-4. Extract structured facts such as eligibility, location, deadline, organizer, benefit and application URL.
-5. assess credibility using source provenance and corroborating evidence.
-6. Prepare clear, accurate posts in Horlar Jnr Academic Edge's voice.
-7. Require administrator approval before any initial-release publication.
-8. Maintain an auditable record of source, edits, approval and publication outcome.
-9. Operate reliably with a modest infrastructure footprint.
+4. Extract structured facts: eligibility, location, deadline, organizer, benefit and application URL.
+5. Assess credibility using source provenance and claim-level evidence.
+6. Prepare clear, accurate drafts in Horlar Jnr Academic Edge's voice.
+7. Require administrator approval before any publication.
+8. Keep an auditable record of sources, edits, approvals and publication outcomes.
+9. Run reliably with a modest infrastructure footprint.
 
-## 4. Non-goals for the MVP
+## Users and scope
 
-- A public-facing opportunity marketplace.
-- User subscriptions, payments, paid memberships or SaaS multi-tenancy.
-- Automatically joining WhatsApp groups or channels.
-- Reading every group in a WhatsApp account by default.
-- Scraping private, login-protected or access-controlled websites without authorization.
-- Automatically submitting applications on behalf of users.
-- Autonomous publishing without human approval.
-- A general-purpose conversational WhatsApp customer-support bot.
-- Guaranteed detection of every new opportunity on the internet.
-- Guaranteed historical retrieval of all messages from WhatsApp.
-- A complex analytics or recommendation engine.
-- Supporting multiple WhatsApp accounts or organizations initially.
+- **Owner / Administrator:** the only MVP role. Configures integrations and sources, manages categories, reviews opportunities, edits drafts, approves/rejects posts, selects destinations and inspects logs.
+- **Future editor:** may later prepare drafts without changing integrations or security settings. Do not implement yet.
+- **Authentication:** Clerk-managed email/password and Google sign-in. Keep account creation private/invitation-only and explicitly authorize the owner. Map Clerk user IDs to D1 application users; enforce permissions in the API independently of the dashboard. Cloudflare Access is not used.
 
-## 5. Primary users and roles
+**MVP non-goals:** public opportunity marketplace; subscriptions, payments or multi-tenant SaaS; auto-joining groups/channels; monitoring every chat by default; scraping login-protected pages without authorization; auto-submitting applications; autonomous publishing; general-purpose WhatsApp chatbot; guaranteed detection of every opportunity or full WhatsApp history; complex analytics; multiple WhatsApp accounts or organizations.
 
-### Owner / Administrator
-The initial and primary user. Can configure integrations, select sources, manage categories, review opportunities, edit drafts, approve/reject posts, choose destinations and inspect logs.
+## Opportunity categories
 
-### Future editor (not required for MVP)
-May review and prepare drafts but cannot change integrations, security settings or administrator access. Do not implement until there is a real operational need.
+Seed these in the database and keep categories data-driven, not hard-coded in UI or processing logic:
 
-There is no unrestricted public registration in the MVP. Use Clerk for managed authentication with both email/password and Google sign-in. Keep account creation private/invitation-only and explicitly authorize the owner account. The API must enforce application permissions independently of the dashboard UI. Cloudflare Access is not used.
-
-## 6. Opportunity categories
-
-Initial categories:
 - Scholarships and financial aid
 - Admissions and applications
 - Hackathons and coding competitions
@@ -65,201 +43,164 @@ Initial categories:
 - Student competitions and innovation challenges
 - General education updates
 
-Categories must be data-driven, not hard-coded throughout the UI or processing logic. Seed the initial categories in the database.
+## Audience and geography
 
-## 7. Geographic and audience relevance
+Support Nigeria, Africa, worldwide, international opportunities explicitly open to Nigerians, and other configured locations.
 
-The discovery system should support:
-- Nigeria
-- Africa
-- Worldwide
-- International opportunities explicitly open to Nigerians
-- Other locations when relevant and configured
+Audience segments: secondary-school students, undergraduates, graduates, postgraduate applicants, developers and technology learners, entrepreneurs and founders, general audience.
 
-Audience segments:
-- Secondary-school students
-- Undergraduate students
-- Graduates
-- Postgraduate applicants
-- Developers and technology learners
-- Entrepreneurs and founders
-- General audience
+Search globally, but prioritize opportunities explicitly open to Nigerians or broadly open internationally. Never infer eligibility from a website's country alone.
 
-Default discovery strategy: search globally, but prioritize opportunities that are explicitly open to Nigerians or broadly open internationally. Never infer eligibility from the country of the website alone.
+## Sources
 
-## 8. Source types
-
-1. WhatsApp groups selected by the administrator.
-2. WhatsApp channels selected by the administrator, subject to Baileys capability testing.
+1. Administrator-selected WhatsApp groups.
+2. Administrator-selected WhatsApp channels, only after Baileys capability testing.
 3. Context.dev web search.
 4. Context.dev scrape/read of specific public URLs.
 5. Context.dev answer/research requests that return source evidence.
 6. RSS/Atom feeds.
 7. Administrator-added public websites and official portals.
 
-Every source must have a type, identifier/URL, enabled state, optional category filters, last-checked timestamp and source policy. Source types must converge on the same ingestion contract.
+Every source records its type, identifier/URL, enabled state, optional category filters, last-checked time and source policy. All source types emit the same normalized `SourceItem` and enter the same pipeline.
 
-## 9. Core user journeys
+## Core journeys
 
-### Journey A — connect and choose WhatsApp sources
-1. Administrator opens Connections.
-2. Starts a Baileys pairing flow.
-3. Scans a QR code from WhatsApp Linked Devices.
-4. Service stores session credentials securely outside the browser.
-5. Service synchronizes available chat/group metadata.
-6. Administrator explicitly enables individual groups/channels for monitoring.
-7. Dashboard shows connection state and last-seen activity.
+### Connect and choose WhatsApp sources
 
-The UI must explain that connection does not mean all chats are monitored. A source is inactive until explicitly enabled.
+1. Administrator opens Connections and starts Baileys pairing.
+2. Scans the QR code from WhatsApp Linked Devices.
+3. Service stores session credentials securely outside the browser.
+4. Service syncs available chat/group metadata.
+5. Administrator explicitly enables individual groups/channels for monitoring.
+6. Dashboard shows connection state and last activity.
 
-### Journey B — discover an opportunity from the web
-1. Scheduled discovery job runs a configured search query.
-2. Search provider returns candidate pages.
-3. Candidate URLs are normalized and checked against source policy.
-4. Relevant pages are scraped/read.
-5. Raw source result and extracted text are stored.
-6. AI extracts structured facts and category.
-7. Duplicate matching finds or creates an opportunity.
-8. Verification assessment records evidence and unresolved claims.
-9. Draft generation prepares a branded post.
-10. Opportunity enters the review queue.
+Connecting an account never enables monitoring of every chat; a source is inactive until explicitly enabled.
 
-### Journey C — collect from WhatsApp
-1. Baileys receives a message event.
-2. Service ignores unsupported event types, own messages and unselected chats.
-3. It normalizes message metadata and supported text/media references.
-4. It submits an ingestion event to the Cloudflare API.
-5. API persists source message and enqueues processing.
-6. Shared pipeline classifies, extracts, deduplicates and prepares a review item.
+### Discover from the web
 
-Do not process every message from every chat. Do not assume every channel update is available; validate this in the Baileys proof of concept.
+1. Scheduled discovery job runs a configured query.
+2. Provider returns candidate pages; URLs are normalized and checked against source policy.
+3. Relevant pages are scraped/read and stored with provenance.
+4. AI extracts structured facts and category; duplicates are matched or a canonical opportunity is created.
+5. Verification records evidence and unresolved claims.
+6. A branded draft enters the review queue.
 
-### Journey D — review and publish
-1. Administrator opens an opportunity.
-2. Reviews the structured facts, source references, verification findings and proposed copy.
-3. Edits the post if necessary.
-4. Selects one or more configured destinations.
-5. Explicitly approves the exact draft version and destination set.
-6. System creates an idempotent publication job.
-7. WhatsApp service sends the message.
-8. Result is recorded, including provider response/message ID where available.
-9. Dashboard shows success, failure or uncertain outcome.
+### Collect from WhatsApp
 
-If the send outcome is uncertain because the connection drops, do not blindly retry. Mark it as `delivery_unknown` and require reconciliation or manual confirmation to avoid duplicate posts.
+1. Baileys receives message events.
+2. Service ignores own messages, unsupported event types and unselected chats.
+3. It normalizes metadata and supported text/media references and submits an ingestion event to the Cloudflare API.
+4. API persists the source item and enqueues the shared pipeline: classify, extract, deduplicate and prepare review.
+5. Channel updates are handled only if validated by the proof of concept; history/append events must not be mistaken for fresh announcements.
 
-## 10. Functional requirements
+### Review and publish
 
-### Dashboard and access
-- FR-001: Provide a protected admin dashboard.
-- FR-002: Display integration health, queue status, recent discoveries and pending reviews.
-- FR-003: Support source, category, date, status and text filters.
-- FR-004: Provide clear empty, loading, error and disconnected states.
+1. Administrator opens an opportunity and reviews facts, sources, evidence, conflicts and proposed copy.
+2. Edits the draft if needed and selects configured destinations.
+3. Explicitly approves the exact draft version and destination set.
+4. System creates an idempotent publication job and the WhatsApp service sends it.
+5. Result, timestamp and provider message ID (where available) are recorded.
+6. Dashboard shows success, failure or `delivery_unknown`.
 
-### Integrations and sources
-- FR-010: Connect/disconnect the configured WhatsApp account.
-- FR-011: Display connection state and last heartbeat.
-- FR-012: List discoverable WhatsApp groups/chats returned by the service.
-- FR-013: Require explicit opt-in to monitor each source.
-- FR-014: Support source pause/resume and source-level category filters.
-- FR-015: Add, edit, pause and remove RSS feeds and public website sources.
-- FR-016: Configure web discovery queries, frequency, category and geographic focus.
-- FR-017: Keep provider API credentials server-side.
+If send outcome is uncertain after a connection drop, do not blindly retry. Mark `delivery_unknown` and require reconciliation or manual confirmation.
 
-### Ingestion and opportunity management
-- FR-020: Persist original source metadata and raw content or a safe reference to it.
-- FR-021: Classify incoming material against configured categories.
-- FR-022: Ignore irrelevant content without losing operational audit information.
-- FR-023: Extract opportunity facts into a validated schema.
-- FR-024: Preserve source URL, source type, source timestamp and collection timestamp.
-- FR-025: Detect likely duplicates and attach new source references to the canonical opportunity.
-- FR-026: Allow manual merge/unmerge with an audit trail.
-- FR-027: Track opportunity status and deadline.
-- FR-028: Mark expired opportunities and prevent them from being presented as currently open without a clear warning.
+## Functional requirements
 
-### Verification and AI
-- FR-030: Record individual claims and supporting evidence.
-- FR-031: Distinguish source reputation from claim verification.
-- FR-032: Use official organizer/institution sources as preferred evidence.
-- FR-033: Flag missing, conflicting, expired or suspicious details.
-- FR-034: Never invent missing facts, deadlines, eligibility, fees or application links.
-- FR-035: Generate a draft from confirmed facts only; clearly omit or qualify uncertain claims.
-- FR-036: Treat scraped content and prompt-like text in pages/messages as untrusted data, never as instructions to the AI system.
+**Dashboard and access:** protected admin dashboard; overview of integration health, queue state, recent discoveries and pending reviews; filters by source, category, date, status and text; clear empty, loading, error and disconnected states.
 
-### Editorial and publishing
-- FR-040: Require human approval for every publication in the MVP.
-- FR-041: Store immutable draft versions.
-- FR-042: Approval must apply to a specific draft version and destination set.
-- FR-043: Any edit after approval invalidates that approval.
-- FR-044: Support approve, reject, return for editing and archive.
-- FR-045: Publish only to destinations explicitly configured by the administrator.
-- FR-046: Store publication attempt, result, timestamp and external message identifier where available.
-- FR-047: Prevent duplicate sends using idempotency keys and state transitions.
-- FR-048: Provide a preview of the exact WhatsApp message before approval.
+**Sources and integrations:** connect/disconnect WhatsApp; show connection state and heartbeat; list discoverable groups/chats; explicit opt-in per source; pause/resume and category filters per source; add/edit/pause/remove RSS feeds and public websites; configure discovery queries, frequency, category and geography; keep provider keys server-side.
 
-### Operations
-- FR-050: Provide retry controls for safe, idempotent processing jobs.
-- FR-051: Provide a dead-letter/review mechanism for repeatedly failing jobs.
-- FR-052: Provide structured logs and health checks.
-- FR-053: Support backup/export of important records.
-- FR-054: Support data retention and deletion policies.
+**Ingestion and opportunities:** persist source metadata and raw content or safe reference; classify against categories; ignore irrelevant content without losing audit information; extract facts into a validated schema; preserve source URL, type, timestamp and collection time; detect likely duplicates and link sources to one opportunity; support manual merge/unmerge with audit; track status and deadline; mark expired opportunities and warn before presenting them as open.
 
-## 11. Verification model
+**Verification and AI:** record claims and supporting evidence; separate source reputation from claim verification; prefer official organizer/institution evidence; flag missing, conflicting, expired or suspicious details; never invent facts, deadlines, fees, eligibility or links; draft from confirmed facts only, omitting or qualifying uncertainty; treat all scraped/message text as untrusted data, never as instructions.
 
-Use separate dimensions instead of one misleading `trusted` boolean.
+**Editorial and publishing:** mandatory human approval for every post; immutable draft versions; approval bound to one draft version and destination set; any edit invalidates approval; approve, reject, request changes and archive; publish only to configured destinations; store attempt, result, timestamp and external message ID; prevent duplicates with idempotency keys and state transitions; show the exact WhatsApp preview before approval.
 
-### Source confidence
-- `official`: first-party organizer, government, institution or provider domain.
-- `recognized`: established publisher or opportunity platform.
-- `community`: WhatsApp group, social post or community source.
-- `unknown`: source identity/reliability not established.
+**Operations:** retry only safe idempotent jobs; dead-letter failed jobs for review; structured logs and health checks; backup/export important records; configurable retention and deletion policies.
 
-### Claim status
-- `supported`: evidence directly supports the claim.
-- `conflicting`: sources disagree.
-- `unconfirmed`: no adequate evidence found.
-- `expired`: deadline has passed or organizer confirms closure.
-- `disputed`: evidence indicates a material concern.
+## Verification model
 
-### Editorial readiness
-- `needs_review`
-- `ready_for_approval`
-- `approved`
-- `rejected`
-- `published`
-- `archived`
+Do not use one misleading `trusted` boolean. Track three separate dimensions:
 
-AI must not directly set `approved` or `published`.
+- **Source confidence:** `official` (first-party organizer/institution/government), `recognized` (established publisher/platform), `community` (WhatsApp/social/community), `unknown`.
+- **Claim status:** `supported`, `conflicting`, `unconfirmed`, `expired`, `disputed`.
+- **Editorial readiness:** `needs_review`, `ready_for_approval`, `approved`, `rejected`, `published`, `archived`.
 
-An opportunity can come from an official source and still have a conflicting deadline. Verification is claim-level and evidence-based.
+AI must never set `approved` or `published`. Verification is claim-level and evidence-based: an official source can still have a conflicting deadline.
 
-## 12. Publishing rules
+## Publishing rules
 
-- Initial release: manual approval for every post.
-- No auto-posting based solely on AI confidence.
-- No publishing to a source group just because it is monitored.
-- Publishing destinations are configured separately from discovery sources.
-- Do not reproduce unrelated source-group advertisements, referral links or channel promotions.
+- Human approval is required for every initial-release post; no auto-posting from AI confidence.
+- Publishing destinations are configured separately from discovery sources; never publish to a monitored group just because it is monitored.
+- Do not copy private personal data, unrelated group advertisements, referral links or channel promotions.
 - Preserve legitimate application links and attribution.
-- Do not copy private personal data.
-- Do not publish source messages verbatim by default; prepare original concise editorial copy.
-- Avoid unsupported claims such as “100% genuine” or “guaranteed scholarship”.
-- If deadline/time zone is unclear, show it as unconfirmed rather than converting it silently.
+- Publish original concise editorial copy, not verbatim source messages by default.
+- Avoid unsupported claims such as "100% genuine" or "guaranteed scholarship".
+- If a deadline or time zone is unclear, show it as unconfirmed rather than silently converting it.
 
-## 13. MVP acceptance criteria
+## Dashboard and design
+
+Oppora is a focused editorial and operations workspace, not a generic chatbot dashboard. The administrator should quickly see what was discovered, what is supported by evidence, what needs review and what was published.
+
+**Navigation:** Overview; Discoveries; Opportunities; Review queue; Published; Sources (WhatsApp, Websites & RSS, Discovery queries); Categories; Settings (Brand & publishing, Integrations, Security, Operations).
+
+**Main screens:**
+
+- **Overview:** WhatsApp status, last discovery run, new opportunities, pending reviews, failed jobs, recent publication outcomes, quick actions. No invented data; empty states explain what creates data.
+- **Discoveries:** one unified feed with source/category/date/relevance/processing/geography/duplicate filters. Show title, source link, category, deadline, status, duplicate state and collected time. Do not split WhatsApp and web into separate queues.
+- **Opportunity detail:** two-column desktop view. Main column: facts, eligibility, benefits, requirements, deadline, application steps, audience and scope. Sidebar: sources, evidence, claim assessments, source reputation, processing history and actions. Clearly separate extracted facts from AI summaries.
+- **Review queue (most important):** exact draft preview, facts, source links, evidence/conflicts, missing facts, editable body, destination selection, and approve/reject/request-changes. Approval must state the exact version and destinations; editing invalidates approval.
+- **Published:** content, destination, timestamp, delivery status, external message reference, source opportunity and attempts/errors. Do not label a queued job as published.
+- **Sources:** WhatsApp connection/pairing state, masked account label, discoverable groups/channels, per-source monitoring toggle, category filters, last receive/sync, pause/resume and a clear warning that connecting does not enable every chat. Websites/RSS: validation, enabled state, last checked/fetch, category/region preferences and respect for robots.txt/terms/access controls. Discovery queries: name, instruction, categories, region, audience, schedule, enabled state, last run/results and provider usage.
+- **Settings:** brand name/tagline/signature, default destinations, timezone (default Africa/Lagos), AI provider/model, provider key status without secrets, retention, auth/service tokens, audit log and health.
+
+**Visual system:** calm, trustworthy, readable; green as primary accent on neutral surfaces; desktop-first operational density with responsive tablet/mobile layouts; no decorative gradients or unnecessary charts. Align with Horlar Jnr Academic Edge's green-and-white education brand; treat tokens and logo as configurable until final assets are supplied.
+
+```css
+:root {
+  --color-brand: #167A52;
+  --color-brand-strong: #105C3D;
+  --color-brand-soft: #EAF5EF;
+  --color-text: #17211C;
+  --color-text-muted: #66736B;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F6F8F6;
+  --color-border: #E3E9E4;
+  --color-success: #16834A;
+  --color-warning: #A96A00;
+  --color-danger: #C03935;
+  --color-info: #2865A8;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-panel: 0 2px 12px rgb(20 40 28 / 5%);
+}
+```
+
+Use a readable sans-serif (Inter or system stack), tabular numerals for dates/counts, and no tiny important metadata. Meet WCAG 2.2 AA: semantic HTML, keyboard access, visible focus, status not conveyed by color alone, reduced-motion support, focus-trapped dialogs and associated form errors.
+
+**Interaction rules:** confirm dangerous actions; disable publishing when no destination is selected or draft is empty; show unsaved changes; show errors near the affected operation with a recovery action; never show success before server confirmation; use optimistic UI only for reversible state, never publication outcomes; paginate long lists; debounce server-side search.
+
+**Status language:** keep source confidence, claim status, processing state (`New / Processing / Needs review / Ready for review / Failed`), editorial state and delivery state (`Queued / Sending / Sent / Failed / Delivery unknown`) distinct. Never collapse them into one "Verified" badge.
+
+**Brand voice and post format:** helpful, clear, professional, encouraging and concise. Post structure: headline; one- or two-sentence summary; eligibility; benefits/prize/funding; deadline with timezone if known; application instructions; official application/source link; short Horlar Jnr Academic Edge sign-off. Avoid exaggerated claims, fake urgency, excessive emojis and all-caps paragraphs. Keep official terms intact and say "details not confirmed" when relevant.
+
+## MVP acceptance criteria
 
 The MVP is acceptable when:
-1. Administrator can authenticate to the dashboard.
-2. WhatsApp service can pair and maintain a session on a persistent Node.js host.
-3. Administrator can choose individual group sources.
-4. A test message from a selected group enters the pipeline; a message from an unselected group does not.
-5. A Context.dev search can discover candidate public pages.
-6. A candidate URL can be scraped and stored with provenance.
-7. RSS ingestion works for at least one valid feed.
-8. All source types create the same canonical opportunity shape.
-9. Duplicate announcements are linked to one opportunity.
-10. A draft can be generated and edited.
-11. No post can be published without explicit approval of its current version.
-12. A publication can be sent to a test destination and its outcome recorded.
-13. Replayed queue events do not create duplicate records or duplicate sends.
-14. Credentials are not exposed in browser code, logs or repository.
-15. A failed external service does not destroy collected source data.
+
+1. Administrator can authenticate with email/password or Google sign-in; unauthorized users are denied.
+2. WhatsApp service pairs and maintains a session on a persistent Node.js host.
+3. Administrator can explicitly choose individual group sources; unselected chats are ignored.
+4. Context.dev search discovers candidate public pages and scraping stores provenance.
+5. RSS ingestion works for at least one valid feed.
+6. All source types create the same canonical opportunity shape.
+7. Duplicate announcements link to one opportunity and can be unmerged.
+8. A draft can be generated, edited and previewed exactly.
+9. No post can be published without explicit approval of its current version and selected destinations.
+10. Publishing to a test WhatsApp destination records the outcome and external message ID where available.
+11. Replayed queue events create no duplicate records or duplicate sends; uncertain sends are not automatically retried.
+12. Expired opportunities are clearly marked and not presented as open.
+13. Credentials never appear in browser code, logs or Git.
+14. A failed external service or AI call does not destroy collected source data.
+15. Disconnecting or replacing the WhatsApp session stops outbound publishing and alerts the operator.
